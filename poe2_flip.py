@@ -93,7 +93,7 @@ def quote_text(quote):
     """quote = quantos Exalted vale 1 Divine na hora mais recente com negociação."""
     if not quote:
         return "Cotação Divine/Exalted indisponível"
-    return f"1 Divine = {quote:.1f} Exalted\n1 Exalted = {1 / quote:.5f} Divine"
+    return f"1 Divine = {quote:.1f} Exalted\n{quote:.1f} Exalted = 1 Divine"
 
 
 def write_html(path, league, used, rows, quote):
