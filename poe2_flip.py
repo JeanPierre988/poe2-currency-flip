@@ -82,20 +82,28 @@ input{font:inherit;width:100%%;box-sizing:border-box;padding:10px}
 .c{border:1px solid #8886;border-radius:10px;padding:12px;margin:10px 0}
 b{font-size:1.4em;color:#2a9d4b}small{opacity:.7;display:block}</style>
 <h2>PoE 2 Flip</h2>
+<div class="c">%s</div>
 <small>%s · %dh analisadas · atualizado <span id="t" data-t="%d"></span><br>Retorno antes da taxa em Gold. Confira no jogo.</small>
 <p><input placeholder="Filtrar item ou moeda" oninput="for(const c of document.querySelectorAll('.c'))c.hidden=!c.textContent.toLowerCase().includes(this.value.toLowerCase())"></p>
 %s
 <script>t.textContent=new Date(t.dataset.t*1000).toLocaleString('pt-BR')</script></html>"""
 
 
-def write_html(path, league, used, rows):
+def quote_text(quote):
+    """quote = quantos Exalted vale 1 Divine na hora mais recente com negociação."""
+    if not quote:
+        return "Cotação Divine/Exalted indisponível"
+    return f"1 Divine = {quote:.1f} Exalted\n1 Exalted = {1 / quote:.5f} Divine"
+
+
+def write_html(path, league, used, rows, quote):
     cards = "".join(
         f'<div class="c"><b>{roi:.1%}</b><div>{html.escape(" → ".join(map(name, (a, x, b, a))))}</div>'
         f"<small>Lucro em {wins}/{used}h · volume {liq:.0f} {name(a)}/h</small></div>"
         for _, roi, wins, liq, a, x, b in rows) or "<p>Nenhum ciclo consistente agora.</p>"
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(PAGE % (html.escape(league), used, time.time(), cards))
+        f.write(PAGE % (quote_text(quote).replace("\n", "<br>"), html.escape(league), used, time.time(), cards))
 
 
 def main():
@@ -109,6 +117,7 @@ def main():
 
     last = int(time.time()) // 3600 * 3600 - 3600
     history, leagues, used = defaultdict(list), set(), 0
+    quote = None
     for n in range(args.hours):
         ts = last - 3600 * n
         try:
@@ -120,6 +129,9 @@ def main():
         r = rates(markets, args.league)
         if r:
             used += 1
+            pair = tuple(HUBS)[1], tuple(HUBS)[0]  # (Exalted, Divine)
+            if quote is None and pair in r:
+                quote = r[pair][0]
             for key, value in cycles(r, args.min_volume).items():
                 history[key].append(value)
         time.sleep(1)
@@ -136,8 +148,9 @@ def main():
             rows.append((roi * wins / used, roi, wins, statistics.median(v[1] for v in values), a, x, b))
 
     if args.html:
-        write_html(args.html, args.league, used, sorted(rows, reverse=True)[:args.top])
+        write_html(args.html, args.league, used, sorted(rows, reverse=True)[:args.top], quote)
 
+    print("\n" + quote_text(quote))
     print(f"\n{args.league} | {used}h analisadas | retorno ANTES da taxa em Gold\n")
     print(f"{'ROI':>7} {'Horas+':>7} {'Vol/h':>10}  Ciclo")
     for _, roi, wins, liq, a, x, b in sorted(rows, reverse=True)[:args.top]:
