@@ -4,7 +4,7 @@
 Uso: python poe2_flip.py [--hours 8] [--min-volume 20] [--top 20]
 Só biblioteca padrão. Os dados são de horas já fechadas, não do livro de ordens atual.
 """
-import argparse, html, json, os, statistics, time, urllib.error, urllib.request
+import argparse, functools, html, json, os, statistics, time, urllib.error, urllib.request
 from collections import defaultdict
 
 URL = "https://web.poecdn.com/api/currency-exchange/poe2/{}"
@@ -14,8 +14,23 @@ HUBS = {P + "CurrencyModValues": "Divine",
         P + "CurrencyRerollRare": "Chaos"}
 
 
+NAMES_URL = "https://repoe-fork.github.io/poe2/base_items.min.json"
+
+
+@functools.lru_cache(maxsize=None)
+def item_names():
+    """ID interno -> nome em inglês (dados extraídos do jogo pelo RePoE)."""
+    try:
+        req = urllib.request.Request(NAMES_URL, headers={"User-Agent": "poe2-flip/1.0"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return {k: v["name"] for k, v in json.load(r).items() if v.get("name")}
+    except (OSError, ValueError) as e:
+        print(f"Nomes indisponíveis, usando IDs: {e}")
+        return {}
+
+
 def name(i):
-    return HUBS.get(i) or i.rsplit("/", 1)[-1]
+    return HUBS.get(i) or item_names().get(i) or i.rsplit("/", 1)[-1]
 
 
 def fetch(ts):
